@@ -2194,6 +2194,12 @@ const TAB_SUB = {
 /* ================= 渲染 ================= */
 const $ = id => document.getElementById(id);
 
+function escapeHtml(value){
+  return String(value).replace(/[&<>"']/g, ch => ({
+    '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+  })[ch]);
+}
+
 function fmtAmt(id, g){
   const i = ING[id];
   if (id === 'egg') return '鸡蛋 ' + Math.round(g / 55) + ' 个（约 ' + g + ' 克）';
@@ -2318,34 +2324,38 @@ function renderRecipes(){
     const card = document.createElement('div');
     card.className = 'recipe-card' + (m.full ? ' good' : (m.missing.length <= 1 ? ' mid' : ''));
     const mi = matchInfo(m);
+    const safeId = escapeHtml(r.id);
+    const safeName = escapeHtml(r.name);
+    const safeEmoji = escapeHtml(r.emoji);
+    const safeTip = escapeHtml(r.tip);
     const scale = state.diners / r.servings;
     const scaleNote = Math.abs(scale - 1) > 0.05
       ? '<div class="rc-scale">按 ' + state.diners + ' 人用餐：约 ×' + (Math.round(scale * 10) / 10) + ' 倍量</div>'
       : '';
     const mat = r.ingredients.map(x => fmtAmtScaled(x.id, x.g, scale)).join('；');
-    const stepsHtml = r.steps.map((s, i) => '<li>' + s + '</li>').join('');
+    const stepsHtml = r.steps.map(s => '<li>' + escapeHtml(s) + '</li>').join('');
     const addBtn = m.full
-      ? '<button type="button" class="rc-add" data-id="' + r.id + '">＋ 加入菜单</button>'
+      ? '<button type="button" class="rc-add" data-id="' + safeId + '">＋ 加入菜单</button>'
       : '<button type="button" class="rc-add" disabled>食材未齐全，暂不可加入</button>';
     card.innerHTML =
-      '<div class="rc-top"><h3 class="rc-name" data-detail="' + r.id + '" role="button" tabindex="0" aria-label="查看 ' + r.name + ' 的菜谱详情">' + r.emoji + ' ' + r.name + '</h3>' +
+      '<div class="rc-top"><h3 class="rc-name" data-detail="' + safeId + '" role="button" tabindex="0" aria-label="查看 ' + safeName + ' 的菜谱详情">' + safeEmoji + ' ' + safeName + '</h3>' +
       '<span class="badge ' + mi.cls + '">' + mi.short + '</span>' +
-      '<button type="button" class="rc-fav' + (state.favs.has(r.id) ? ' on' : '') + '" data-fav="' + r.id + '" aria-label="收藏 ' + r.name + '">' + (state.favs.has(r.id) ? '★' : '☆') + '</button>' +
-      (r.id.indexOf('c_') === 0 ? '<button type="button" class="rc-del" data-del-custom="' + r.id + '" aria-label="删除 ' + r.name + '">🗑</button>' : '') +
+      '<button type="button" class="rc-fav' + (state.favs.has(r.id) ? ' on' : '') + '" data-fav="' + safeId + '" aria-label="收藏 ' + safeName + '">' + (state.favs.has(r.id) ? '★' : '☆') + '</button>' +
+      (r.id.indexOf('c_') === 0 ? '<button type="button" class="rc-del" data-del-custom="' + safeId + '" aria-label="删除 ' + safeName + '">🗑</button>' : '') +
       '</div>' +
-      '<div class="rc-meta">⏱ ' + r.time + ' 分钟 · ' + r.diff + ' · ' + r.servings + ' 人份 · ' + r.tags.join(' / ') + '</div>' +
+      '<div class="rc-meta">⏱ ' + r.time + ' 分钟 · ' + escapeHtml(r.diff) + ' · ' + r.servings + ' 人份 · ' + r.tags.map(escapeHtml).join(' / ') + '</div>' +
       '<div class="rc-suit">' + suitBadges(r.id) + '</div>' +
       '<div class="rc-nutr"><span>🔥 ' + Math.round(r.nutr.perServing.kcal) + ' 千卡/份</span>' +
       '<span>💪 蛋白 ' + Math.round(r.nutr.perServing.p * 10) / 10 + 'g</span>' +
       '<span>🌾 纤维 ' + Math.round(r.nutr.perServing.fiber * 10) / 10 + 'g</span></div>' +
       '<div class="rc-match">' + (m.full ? '' : '⚠ ') + mi.txt + '</div>' +
-      '<div class="rc-match">💡 ' + r.tip + '</div>' +
+      '<div class="rc-match">💡 ' + safeTip + '</div>' +
       scaleNote +
-      '<button type="button" class="rc-tut" data-tut="' + r.id + '" aria-expanded="false">📖 详细教程</button>' +
+      '<button type="button" class="rc-tut" data-tut="' + safeId + '" aria-expanded="false">📖 详细教程</button>' +
       '<div class="rc-tutorial" hidden>' +
         '<h4>材料（按 ' + state.diners + ' 人用餐）</h4><p>' + mat + '</p>' +
         '<h4>烹饪步骤</h4><ol>' + stepsHtml + '</ol>' +
-        '<h4>小贴士</h4><p>' + r.tip + '</p>' +
+        '<h4>小贴士</h4><p>' + safeTip + '</p>' +
       '</div>' +
       addBtn;
     list.appendChild(card);
@@ -2452,7 +2462,7 @@ function renderDetail(){
   const m = matchRecipe(r, state.selected);
   const scale = state.diners / r.servings;
   const mat = r.ingredients.map(x => fmtAmtScaled(x.id, x.g, scale)).join('；');
-  const stepsHtml = r.steps.map(s => '<li>' + s + '</li>').join('');
+  const stepsHtml = r.steps.map(s => '<li>' + escapeHtml(s) + '</li>').join('');
   const missing = m.full ? '' : '<p class="det-miss">🔒 还缺：' + m.missing.map(id => ING[id] ? ING[id].name : id).join('、') + '，补上后即可加入菜单（收藏后会进入购物清单）</p>';
   const allHit = state.allergies.filter(a => recipeAllergens(r).has(a));
   const allNote = allHit.length ? '<p class="det-miss">⚠️ 含过敏原：' + allHit.join('、') + '，请确认后再食用</p>' : '';
@@ -2462,7 +2472,7 @@ function renderDetail(){
     '<h4>材料（' + r.servings + ' 人份，按 ' + state.diners + ' 人约 ×' + (Math.round(scale * 10) / 10) + ' 倍量）</h4><p>' + mat + '</p>' +
     missing +
     '<h4>烹饪步骤（约 ' + r.time + ' 分钟）</h4><ol>' + stepsHtml + '</ol>' +
-    '<h4>小贴士</h4><p>' + r.tip + '</p>' +
+    '<h4>小贴士</h4><p>' + escapeHtml(r.tip) + '</p>' +
     '<h4>营养（人均）</h4><div class="det-stats"><span>🔥 ' + Math.round(n.kcal) + ' 千卡</span><span>💪 蛋白 ' + Math.round(n.p * 10) / 10 + 'g</span><span>🧈 脂肪 ' + Math.round(n.f * 10) / 10 + 'g</span><span>🍚 碳水 ' + Math.round(n.c * 10) / 10 + 'g</span><span>🌾 纤维 ' + Math.round(n.fiber * 10) / 10 + 'g</span></div>';
   const addBtn = $('detAdd');
   addBtn.disabled = !m.full;
@@ -2513,7 +2523,7 @@ function renderWeek(){
     const t = sumNutrPerPerson(day.ids);
     const dishesHtml = day.ids.map(id => {
       const r = RECIPE_MAP[id];
-      return r ? '<span class="day-dish">' + r.emoji + ' ' + r.name + '（' + Math.round(r.nutr.perServing.kcal) + ' 千卡/份）</span>' : '';
+      return r ? '<span class="day-dish">' + escapeHtml(r.emoji) + ' ' + escapeHtml(r.name) + '（' + Math.round(r.nutr.perServing.kcal) + ' 千卡/份）</span>' : '';
     }).join('');
     const card = document.createElement('div');
     card.className = 'day-card';
@@ -2540,7 +2550,7 @@ function renderFreshBanner(){
   b.hidden = false;
   b.innerHTML = '⏳ 保鲜提醒：' + expiring.slice(0, 3).map(x => {
     const sug = suggestDish(x.id);
-    return '<span class="fresh-item"><b>' + ING[x.id].name + '</b>' + (x.dl < 0 ? '已过期 ' + (-x.dl) + ' 天' : '还有 ' + x.dl + ' 天') + (sug ? '（可做：' + sug + '）' : '') + '</span>';
+    return '<span class="fresh-item"><b>' + ING[x.id].name + '</b>' + (x.dl < 0 ? '已过期 ' + (-x.dl) + ' 天' : '还有 ' + x.dl + ' 天') + (sug ? '（可做：' + escapeHtml(sug) + '）' : '') + '</span>';
   }).join('');
 }
 
@@ -2765,20 +2775,23 @@ function renderMeal(){
     row.className = 'meal-row';
     const scale = state.diners / r.servings;
     const mat = r.ingredients.map(x => fmtAmtScaled(x.id, x.g, scale)).join('；');
-    const stepsHtml = r.steps.map((s, i) => '<li>' + s + '</li>').join('');
-  const suitWarn = recommendOk(id) ? '' : '<span class="suit-badge no" style="margin-left:6px">不适合当前人群/偏好</span>';
+    const safeId = escapeHtml(id);
+    const safeName = escapeHtml(r.name);
+    const safeEmoji = escapeHtml(r.emoji);
+    const stepsHtml = r.steps.map(s => '<li>' + escapeHtml(s) + '</li>').join('');
+    const suitWarn = recommendOk(id) ? '' : '<span class="suit-badge no" style="margin-left:6px">不适合当前人群/偏好</span>';
     row.innerHTML =
       '<div class="mr-top">' +
-        '<div class="mr-emoji">' + r.emoji + '</div>' +
-        '<div class="mr-info" data-detail="' + id + '" role="button" tabindex="0" aria-label="查看 ' + r.name + ' 的菜谱详情"><div class="mr-name">' + r.name + suitWarn + '</div>' +
+        '<div class="mr-emoji">' + safeEmoji + '</div>' +
+        '<div class="mr-info" data-detail="' + safeId + '" role="button" tabindex="0" aria-label="查看 ' + safeName + ' 的菜谱详情"><div class="mr-name">' + safeName + suitWarn + '</div>' +
         '<div class="mr-nutr">🔥 ' + Math.round(r.nutr.perServing.kcal) + ' 千卡/份 · 💪 蛋白 ' + Math.round(r.nutr.perServing.p * 10) / 10 + 'g · 🌾 纤维 ' + Math.round(r.nutr.perServing.fiber * 10) / 10 + 'g</div></div>' +
-        '<button type="button" class="mr-del" data-id="' + id + '" aria-label="移除 ' + r.name + '">✕ 移除</button>' +
+        '<button type="button" class="mr-del" data-id="' + safeId + '" aria-label="移除 ' + safeName + '">✕ 移除</button>' +
       '</div>' +
-      '<button type="button" class="mr-tut" data-tut-meal="' + id + '" aria-expanded="false">📖 详细教程</button>' +
+      '<button type="button" class="mr-tut" data-tut-meal="' + safeId + '" aria-expanded="false">📖 详细教程</button>' +
       '<div class="rc-tutorial meal-tut" hidden>' +
         '<h4>材料（按 ' + state.diners + ' 人，约 ×' + (Math.round(scale * 10) / 10) + ' 倍量）</h4><p>' + mat + '</p>' +
         '<h4>烹饪步骤</h4><ol>' + stepsHtml + '</ol>' +
-        '<h4>小贴士</h4><p>' + r.tip + '</p>' +
+        '<h4>小贴士</h4><p>' + escapeHtml(r.tip) + '</p>' +
       '</div>';
     list.appendChild(row);
   });
@@ -3274,6 +3287,7 @@ window.CA = {
   SUIT, suitOk, mealTargets, applyTheme, isVegRecipe, isSpicy, prefOk, recommendOk, fmtAmtScaled, state, getShopList,
   ingAllergens, recipeAllergens, shelfOf, daysLeftFor, buildWeek, parseCustomRecipe, allRecipes,
   registerCustom, unregisterCustom,
+  escapeHtml,
 };
 document.addEventListener('DOMContentLoaded', init);
 if (document.readyState !== 'loading') init();
